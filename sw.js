@@ -1,9 +1,11 @@
-const CACHE_NAME = 'my-pwa-cache-v1';
+const CACHE_NAME = 'my-pwa-cache-v6';
 const ASSETS_TO_CACHE = [
     '/',
     '/index.html',
     '/app.js',
-    '/style.css'
+    '/style.css',
+    '/offline.html',
+    '/manifest.json'
 ];
 
 // 1. Install Event: เก็บไฟล์เข้า Cache
@@ -35,46 +37,26 @@ self.addEventListener('activate', (event) => {
 
 // 3. Fetch Event: ดักจับ Request และตอบกลับ
 self.addEventListener('fetch', (event) => {
-    // console.log('[SW] Fetching', event.request.url);
-    
-    // Cache-First Strategy for API calls
-    if (event.request.url.includes('/api/')) {
-        event.respondWith(
-            caches.match(event.request)
-                .then((cachedResponse) => {
-                    if (cachedResponse) {
-                        console.log('[SW] Returning cached API response:', event.request.url);
-                        return cachedResponse;
+    event.respondWith(
+        caches.match(event.request).then((cacheResponse) => {
+            // 1. ถ้าเจอใน Cache (App Shell) ส่งกลับเลย
+            if (cacheResponse) return cacheResponse;
+
+            // 2. ถ้าไม่เจอ ลองหาจาก Network
+            return fetch(event.request)
+                .then((networkResponse) => {
+                    // ถ้า Server ตอบกลับมาว่าหาหน้าเว็บไม่เจอ (404)
+                    if (networkResponse.status === 404 && event.request.mode === 'navigate') {
+                        return caches.match('/offline.html');
                     }
-                    
-                    // If not in cache, fetch from network and cache it
-                    return fetch(event.request)
-                        .then((networkResponse) => {
-                            // Clone the response because it can only be used once
-                            const responseToCache = networkResponse.clone();
-                            
-                            caches.open(CACHE_NAME)
-                                .then((cache) => {
-                                    cache.put(event.request, responseToCache);
-                                    console.log('[SW] Cached new API response:', event.request.url);
-                                });
-                            
-                            return networkResponse;
-                        })
-                        .catch((error) => {
-                            console.log('[SW] Fetch failed for:', event.request.url, error);
-                            throw error;
-                        });
+                    return networkResponse;
                 })
-        );
-    } else {
-        // For non-API requests, use cache-first strategy
-        event.respondWith(
-            caches.match(event.request)
-                .then((response) => {
-                    // ถ้ามีใน Cache ให้ส่งคืนเลย || ถ้าไม่มี ให้ไปดึงจาก Network
-                    return response || fetch(event.request);
-                })
-        );
-    }
+                .catch(() => {
+                    // 3. ถ้าเน็ตพังจริงๆ (Offline)
+                    if (event.request.mode === 'navigate') {
+                        return caches.match('/offline.html');
+                    }
+                });
+        })
+    );
 });
