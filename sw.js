@@ -1,6 +1,6 @@
 // sw.js (Lesson_1) - Simple offline navigation for 3 static pages
 
-const CACHE_NAME = "lesson1-static-v3";
+const CACHE_NAME = "lesson1-static-v8";
 
 // เราจะ precache ทั้ง 3 หน้า + CDN เพื่อให้ offline แล้วยังสวย
 const PRECACHE_URLS = [
@@ -9,8 +9,7 @@ const PRECACHE_URLS = [
     "/about-us.html",
     "/contact-us.html",
     "/offline.html",
-
-    // Bootstrap + Font Awesome (CDN)
+    "/inventories.html",
     "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
     "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
     "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css",
@@ -41,8 +40,15 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
     const req = event.request;
 
+    console.log("Fetch event for", req.method, req.url);
+    // ✅ Network-First เฉพาะ GET inventories
+    if (req.method === "GET" && req.url.includes("/api/v1/inventories")) {
+        event.respondWith(networkFirst(req));
+        return;
+    }
+
     if (req.mode === "navigate") {
-        console.log("Handling navigation request for", req);
+        console.log("navigate:", req);
         event.respondWith((async () => {
             const cached = await caches.match(req);
             if (cached) return cached;
@@ -56,7 +62,7 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
-    // Static assets: cache-first
+    // Static assets: cache-first ตรงนี้มีผลต่อรูปภาพและ bootstrap CSS/JS ด้วย
     event.respondWith((async () => {
         const cached = await caches.match(req);
         if (cached) return cached;
@@ -72,4 +78,33 @@ self.addEventListener("fetch", (event) => {
             return cached;
         }
     })());
+
 });
+
+const API_CACHE = "api-cache-v1";
+
+async function networkFirst(req) {
+    const cache = await caches.open(CACHE_NAME);
+
+    try {
+        // 1) พยายามเอาจาก network ก่อน
+        const fresh = await fetch(req);
+
+        // 2) ถ้าได้ 200 เก็บลง cache ไว้ใช้ตอน offline
+        if (fresh && fresh.ok) {
+            cache.put(req, fresh.clone());
+        }
+
+        return fresh;
+    } catch (e) {
+        // 3) ถ้า network พัง → เอาจาก cache
+        const cached = await cache.match(req);
+        if (cached) return cached;
+
+        // 4) ไม่มี cache เลย → ส่ง error response แบบง่าย
+        return new Response(JSON.stringify([]), {
+            headers: { "Content-Type": "application/json" },
+            status: 200,
+        });
+    }
+}
