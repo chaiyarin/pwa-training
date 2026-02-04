@@ -1,62 +1,74 @@
-const CACHE_NAME = 'my-pwa-cache-v6';
-const ASSETS_TO_CACHE = [
-    '/',
-    '/index.html',
-    '/app.js',
-    '/style.css',
-    '/offline.html',
-    '/manifest.json'
+// sw.js (Lesson_1) - Simple offline navigation for 3 static pages
+
+const CACHE_NAME = "lesson1-static-v2";
+
+// เราจะ precache ทั้ง 3 หน้า + CDN เพื่อให้ offline แล้วยังสวย
+const PRECACHE_URLS = [
+    "/",
+    "/index.html",
+    "/about-us.html",
+    "/contact-us.html",
+    "/offline.html",
+
+    // Bootstrap + Font Awesome (CDN)
+    "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+    "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css",
 ];
 
-// 1. Install Event: เก็บไฟล์เข้า Cache
-self.addEventListener('install', (event) => {
-    console.log('[SW] Installing...');
-    event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then((cache) => {
-                console.log('[SW] Caching app shell');
-                return cache.addAll(ASSETS_TO_CACHE);
-            })
-    );
+self.addEventListener("install", (event) => {
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        // addAll จะพยายาม cache ทุก URL
+        // ถ้า CDN บางอัน fail ก็ยังมี local pages (ถ้าอยาก strict ให้แยก try/catch)
+        await cache.addAll(PRECACHE_URLS);
+    })());
+
+    self.skipWaiting();
 });
 
-// 2. Activate Event: เคลียร์ Cache เก่า (ถ้ามี)
-self.addEventListener('activate', (event) => {
-    console.log('[SW] Activating...');
-    event.waitUntil(
-        caches.keys().then((keyList) => {
-            return Promise.all(keyList.map((key) => {
-                if (key !== CACHE_NAME) {
-                    console.log('[SW] Removing old cache', key);
-                    return caches.delete(key);
-                }
-            }));
-        })
-    );
+self.addEventListener("activate", (event) => {
+    event.waitUntil((async () => {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+        await self.clients.claim();
+    })());
 });
 
-// 3. Fetch Event: ดักจับ Request และตอบกลับ
-self.addEventListener('fetch', (event) => {
-    event.respondWith(
-        caches.match(event.request).then((cacheResponse) => {
-            // 1. ถ้าเจอใน Cache (App Shell) ส่งกลับเลย
-            if (cacheResponse) return cacheResponse;
+// Offline navigation:
+// - ถ้าเป็น "เปิดหน้า" (navigate) ให้ตอบจาก cache ก่อน
+// - ถ้าไม่มีใน cache (เช่นเปิดครั้งแรกแบบ offline) ให้ไป offline.html
+self.addEventListener("fetch", (event) => {
+    const req = event.request;
 
-            // 2. ถ้าไม่เจอ ลองหาจาก Network
-            return fetch(event.request)
-                .then((networkResponse) => {
-                    // ถ้า Server ตอบกลับมาว่าหาหน้าเว็บไม่เจอ (404)
-                    if (networkResponse.status === 404 && event.request.mode === 'navigate') {
-                        return caches.match('/offline.html');
-                    }
-                    return networkResponse;
-                })
-                .catch(() => {
-                    // 3. ถ้าเน็ตพังจริงๆ (Offline)
-                    if (event.request.mode === 'navigate') {
-                        return caches.match('/offline.html');
-                    }
-                });
-        })
-    );
+    if (req.mode === "navigate") {
+        event.respondWith((async () => {
+            const cached = await caches.match(req);
+            if (cached) return cached;
+
+            // บาง server อาจ map path เป็น /index.html
+            const fallbackIndex = await caches.match("/index.html");
+            if (fallbackIndex) return fallbackIndex;
+
+            return caches.match("/offline.html");
+        })());
+        return;
+    }
+
+    // Static assets: cache-first
+    event.respondWith((async () => {
+        const cached = await caches.match(req);
+        if (cached) return cached;
+
+        try {
+            const fresh = await fetch(req);
+            // เก็บเฉพาะ response ที่ปกติ
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(req, fresh.clone());
+            return fresh;
+        } catch (e) {
+            // ถ้าเป็น resource อื่น ๆ แล้ว offline จริง ๆ ก็ปล่อยไป
+            return cached;
+        }
+    })());
 });
