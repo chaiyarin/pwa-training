@@ -1,6 +1,6 @@
 // sw.js (Lesson_1) - Simple offline navigation for 3 static pages
 
-const CACHE_NAME = "lesson1-static-v8";
+const CACHE_NAME = "lesson1-static-v11";
 
 // เราจะ precache ทั้ง 3 หน้า + CDN เพื่อให้ offline แล้วยังสวย
 const PRECACHE_URLS = [
@@ -10,6 +10,7 @@ const PRECACHE_URLS = [
     "/contact-us.html",
     "/offline.html",
     "/inventories.html",
+    "/user.html",
     "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
     "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
     "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css",
@@ -40,15 +41,20 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
     const req = event.request;
 
-    console.log("Fetch event for", req.method, req.url);
+    // console.log("Fetch event for", req.method, req.url);
     // ✅ Network-First เฉพาะ GET inventories
     if (req.method === "GET" && req.url.includes("/api/v1/inventories")) {
         event.respondWith(networkFirst(req));
         return;
     }
 
+    if (req.method === "GET" && req.url.includes("/api/v1/user")) {
+        event.respondWith(staleWhileRevalidate(req));
+        return;
+    }
+
     if (req.mode === "navigate") {
-        console.log("navigate:", req);
+        // console.log("navigate:", req);
         event.respondWith((async () => {
             const cached = await caches.match(req);
             if (cached) return cached;
@@ -81,7 +87,7 @@ self.addEventListener("fetch", (event) => {
 
 });
 
-const API_CACHE = "api-cache-v1";
+const API_CACHE = "api-cache-v2";
 
 async function networkFirst(req) {
     const cache = await caches.open(CACHE_NAME);
@@ -107,4 +113,53 @@ async function networkFirst(req) {
             status: 200,
         });
     }
+}
+
+
+async function staleWhileRevalidate(req) {
+    const cache = await caches.open(CACHE_NAME);
+    console.log("[staleWhileRevalidate] for Request", req.url);
+    const cached = await cache.match(req.url, { ignoreVary: true });
+    console.log("[staleWhileRevalidate] for Cache", cached);
+
+    // ✅ Background update - always fetch to revalidate
+    const networkPromise = fetch(req)
+        .then(async (fresh) => {
+            if (fresh && fresh.ok) {
+                const old = await cache.match(req.url, { ignoreVary: true });
+
+                // เปรียบเทียบ response เพื่อดูว่าเปลี่ยนหรือไม่
+                const oldText = old ? await old.text() : null;
+                const freshClone = fresh.clone();
+                const freshText = await freshClone.text();
+                const changed = oldText !== freshText;
+
+                // บันทึก cache ใหม่
+                await cache.put(req, fresh.clone());
+
+                // ส่ง message ถ้าข้อมูลเปลี่ยน
+                if (changed) {
+                    const clients = await self.clients.matchAll();
+                    for (const client of clients) {
+                        client.postMessage({
+                            type: "USER_API_UPDATED",
+                            data: freshText
+                        });
+                    }
+                }
+            }
+            return fresh;
+        })
+        .catch(() => null);
+
+    // ถ้ามี cache คืนทันที + background update
+    if (cached) {
+        console.log("ฉันมี USER Cache");
+        return cached;
+    }
+
+    // ไม่มี cache รอ network
+    return (await networkPromise) ?? new Response(JSON.stringify([]), {
+        headers: { "Content-Type": "application/json" },
+    });
 }
