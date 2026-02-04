@@ -1,6 +1,6 @@
 // sw.js (Lesson_1) - Simple offline navigation for 3 static pages
 
-const CACHE_NAME = "lesson1-static-v2";
+const CACHE_NAME = "lesson1-static-v3";
 
 // เราจะ precache ทั้ง 3 หน้า + CDN เพื่อให้ offline แล้วยังสวย
 const PRECACHE_URLS = [
@@ -42,13 +42,14 @@ self.addEventListener("fetch", (event) => {
     const req = event.request;
 
     if (req.mode === "navigate") {
+        console.log("Handling navigation request for", req);
         event.respondWith((async () => {
             const cached = await caches.match(req);
             if (cached) return cached;
 
             // บาง server อาจ map path เป็น /index.html
-            const fallbackIndex = await caches.match("/index.html");
-            if (fallbackIndex) return fallbackIndex;
+            // const fallbackIndex = await caches.match("/index.html");
+            // if (fallbackIndex) return fallbackIndex;
 
             return caches.match("/offline.html");
         })());
