@@ -49,6 +49,7 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
+    // comment สำหรับ indexDB
     // if (req.method === "GET" && req.url.includes("/api/v1/user")) {
     //     event.respondWith(staleWhileRevalidate(req));
     //     return;
