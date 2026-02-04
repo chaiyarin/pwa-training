@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ระบบพัสดุ</title>
+
+    <!-- Bootstrap (CDN) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <!-- Font Awesome (CDN) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d6efd" />
+</head>
+
+<body class="bg-light">
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">
+                <i class="fa-solid fa-bolt"></i> ระบบพัสดุ
+            </a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div id="nav" class="collapse navbar-collapse">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link active" href="index.html"><i class="fa-solid fa-house"></i>
+                            Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="about-us.html"><i
+                                class="fa-solid fa-circle-info"></i> About</a></li>
+                    <li class="nav-item"><a class="nav-link" href="contact-us.html"><i class="fa-solid fa-envelope"></i>
+                            Contact</a></li>
+                    <li class="nav-item"><a class="nav-link" href="inventories.html"><i
+                                class="fa-solid fa-envelope"></i>
+                            รายชื่อสิ้นค้า</a></li>
+                    <li class="nav-item"><a class="nav-link" href="users.html"><i class="fa-solid fa-envelope"></i>
+                            รายชื่อคน</a></li>
+                    <li class="nav-item"><a class="nav-link" href="user-profile-idb.html"><i
+                                class="fa-solid fa-envelope"></i>
+                            ดูข้อมูลตัวเอง</a></li>
+                    <li class="nav-item"><a class="nav-link" href="not-found.html"><i class="fa-solid fa-envelope"></i>
+                            Test Offline</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4">
+
+        <h1 class="h4 mb-3">User Profile (IndexedDB Demo)</h1>
+        <div class="mb-2">
+            Status: <strong id="status">-</strong>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body text-center">
+                <img id="avatar" style="width:120px;height:120px;border-radius:50%;object-fit:cover" src=""
+                    alt="profile" />
+
+                <h5 class="mt-3" id="name">-</h5>
+                <div class="text-muted">UserId: <span id="userId">-</span></div>
+
+                <div class="mt-3 d-flex justify-content-center gap-2">
+                    <button class="btn btn-primary" onclick="syncFromApi()">Sync from API</button>
+                    <button class="btn btn-outline-danger" onclick="clearDb()">Clear DB</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-info mt-3">
+            Demo: เปิดออนไลน์ 1 ครั้ง → ปิดเน็ต → Reload → ข้อมูลยังอยู่
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const API_URL = "http://localhost:5051/api/v1/user/user?userId=1";
+        const DB_NAME = "demo-user-db";
+        const STORE = "users";
+
+        // ===== IndexedDB =====
+        function openDb() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    req.result.createObjectStore(STORE, { keyPath: "userId" });
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveUser(user) {
+            const db = await openDb();
+            const tx = db.transaction(STORE, "readwrite");
+            tx.objectStore(STORE).put(user);
+        }
+
+        async function getUser(userId) {
+            const db = await openDb();
+            return new Promise((resolve) => {
+                const tx = db.transaction(STORE, "readonly");
+                const req = tx.objectStore(STORE).get(userId);
+                req.onsuccess = () => resolve(req.result || null);
+            });
+        }
+
+        async function clearDb() {
+            const db = await openDb();
+            db.transaction(STORE, "readwrite").objectStore(STORE).clear();
+            render(null);
+        }
+
+        // ===== UI =====
+        async function render(user) {
+            const online = await isReallyOnline();
+            document.getElementById("status").textContent =
+                online ? "Online" : "Offline";
+
+            if (!user) {
+                document.getElementById("name").textContent = "-";
+                document.getElementById("userId").textContent = "-";
+                document.getElementById("avatar").src = "";
+                return;
+            }
+
+            document.getElementById("name").textContent =
+                `${user.firstName} ${user.lastName}`;
+            document.getElementById("userId").textContent = user.userId;
+
+            if (user.imageProfileBase64) {
+                document.getElementById("avatar").src =
+                    "data:image/png;base64," + user.imageProfileBase64;
+            }
+        }
+
+        // ===== Flow =====
+        async function loadFromIndexedDB() {
+            const user = await getUser(1);
+            render(user);
+        }
+
+        async function syncFromApi() {
+            if (!navigator.onLine) {
+                alert("Offline → ใช้ข้อมูลจาก IndexedDB");
+                return;
+            }
+            const res = await fetch(API_URL);
+            const user = await res.json();
+            await saveUser(user);
+            render(user);
+        }
+
+        async function isReallyOnline() {
+            try {
+                await fetch("http://localhost:5051/api/v1/user?userId=1", {
+                    method: "HEAD",
+                    cache: "no-store"
+                });
+                return true;
+            } catch {
+                return false;
+            }
+        }
+        // initial load
+        loadFromIndexedDB();
+    </script>
+</body>
+
+</html>
