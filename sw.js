@@ -1,8 +1,8 @@
 // sw.js (Lesson_1) - Simple offline navigation for 3 static pages
 
-const CACHE_NAME = "lesson1-static-v11";
+const CACHE_NAME = "lesson1-static-v12";
 
-// เราจะ precache ทั้ง 3 หน้า + CDN เพื่อให้ offline แล้วยังสวย
+// เราจะ precache ทั้ง 3 หน้า + local static files เพื่อให้ offline แล้วยังสวย
 const PRECACHE_URLS = [
     "/",
     "/index.html",
@@ -12,9 +12,9 @@ const PRECACHE_URLS = [
     "/inventories.html",
     "/user.html",
     "/user-profile-idb.html",
-    "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
-    "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
-    "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css",
+    "/bootstrap.min.css",
+    "/bootstrap.bundle.min.js",
+    "/all.min.css",
 ];
 
 self.addEventListener("install", (event) => {

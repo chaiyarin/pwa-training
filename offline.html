@@ -4,29 +4,37 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Offline - PWA App</title>
+    
+    <!-- Bootstrap -->
+    <link rel="stylesheet" href="bootstrap.min.css">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d6efd" />
+    
     <style>
-        body {
-            font-family: Arial, sans-serif;
+        .offline-content {
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            min-height: 100vh;
-            margin: 0;
+            min-height: 80vh;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             text-align: center;
             padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
         }
         .offline-icon {
             font-size: 80px;
             margin-bottom: 20px;
         }
-        h1 {
+        .offline-content h1 {
             font-size: 2.5rem;
             margin-bottom: 10px;
         }
-        p {
+        .offline-content p {
             font-size: 1.2rem;
             margin-bottom: 30px;
             opacity: 0.9;
@@ -47,10 +55,50 @@
         }
     </style>
 </head>
-<body>
-    <div class="offline-icon">📡❌</div>
-    <h1>You're Offline</h1>
-    <p>It looks like you've lost your internet connection.<br>Please check your network and try again.</p>
-    <button class="retry-btn" onclick="window.location.href='index.html'">Retry</button>
+<body class="bg-light">
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">
+                <i class="fa-solid fa-bolt"></i> ระบบพัสดุ
+            </a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div id="nav" class="collapse navbar-collapse">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="index.html"><i class="fa-solid fa-house"></i>
+                            Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="about-us.html"><i
+                                class="fa-solid fa-circle-info"></i> About</a></li>
+                    <li class="nav-item"><a class="nav-link" href="contact-us.html"><i class="fa-solid fa-envelope"></i>
+                            Contact</a></li>
+                    <li class="nav-item"><a class="nav-link" href="inventories.html"><i
+                                class="fa-solid fa-envelope"></i>
+                            รายชื่อสิ้นค้า</a></li>
+                    <li class="nav-item"><a class="nav-link" href="user.html"><i class="fa-solid fa-envelope"></i>
+                            รายชื่อคน</a></li>
+                    <li class="nav-item"><a class="nav-link" href="user-profile-idb.html"><i
+                                class="fa-solid fa-envelope"></i>
+                            ดูข้อมูลตัวเอง</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="not-found.html"><i class="fa-solid fa-envelope"></i>
+                            Test Offline</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="offline-content">
+            <div class="offline-icon">📡❌</div>
+            <h1>You're Offline</h1>
+            <p>It looks like you've lost your internet connection.<br>Please check your network and try again.</p>
+            <button class="retry-btn" onclick="window.location.href='index.html'">Retry</button>
+        </div>
+    </main>
+
+    <script src="bootstrap.bundle.min.js"></script>
 </body>
 </html>
